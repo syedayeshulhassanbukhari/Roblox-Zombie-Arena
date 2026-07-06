@@ -16,6 +16,7 @@ local player = Players.LocalPlayer
 local attackEvent = nil
 local attackAnimTrack = nil -- Cached AnimationTrack for the attack animation
 local attackAnimId = ""
+local WeaponsConfig = require(ReplicatedStorage.Shared.Config.Weapons)
 
 -- Load or reload the attack animation for the current character
 local function loadAttackAnimation()
@@ -133,17 +134,46 @@ end
 
 local hookedTools = {}
 
+local function getWeaponConfig(tool)
+	if not tool then
+		return nil
+	end
+
+	local config = WeaponsConfig[tool.Name]
+	if config then
+		return config
+	end
+
+	for _, weaponConfig in pairs(WeaponsConfig) do
+		if tool.Name == weaponConfig.StarterToolName then
+			return weaponConfig
+		end
+	end
+
+	return nil
+end
+
+local function isMeleeTool(tool)
+	local config = getWeaponConfig(tool)
+	if config then
+		return config.Range <= 20
+	end
+	return true
+end
+
 function WeaponController.HookTool(tool)
 	if hookedTools[tool] then return end
 	hookedTools[tool] = true
 
 	tool.Activated:Connect(function()
-		-- Play the sword attack animation
-		playAttackAnimation()
+		-- Play the sword attack animation only for melee tools.
+		if isMeleeTool(tool) then
+			playAttackAnimation()
+		end
 
 		-- Fire the attack event to the server for damage processing
 		if attackEvent then
-			attackEvent:FireServer()
+			attackEvent:FireServer(tool.Name)
 		end
 	end)
 

@@ -17,7 +17,19 @@ local CoinManager = nil   -- set via Init
 
 WaveManager.CurrentWave = 0
 WaveManager.IsIntermission = false
+WaveManager.CurrentLevel = 1
+WaveManager.Level2Unlocked = false
 WaveManager.IntermissionTime = 15 -- 15 seconds as per Memory.md
+WaveManager.OnLevelUnlocked = nil
+
+local function broadcastHUD(dataType, value)
+	local hudEvent = game.ReplicatedStorage:FindFirstChild("HUDUpdate")
+	if hudEvent then
+		for _, player in ipairs(Players:GetPlayers()) do
+			hudEvent:FireClient(player, dataType, value)
+		end
+	end
+end
 
 function WaveManager.Init(rewardManager, coinManager)
 	RewardManager = rewardManager
@@ -67,13 +79,18 @@ function WaveManager.StartNextWave()
 	-- Notify clients: show wave banner
 	local bannerEvent = game.ReplicatedStorage:FindFirstChild("WaveBanner")
 	if bannerEvent then
+		local title = "WAVE " .. WaveManager.CurrentWave
+		if WaveManager.CurrentWave == 5 then
+			title = "BOSS INCOMING"
+		end
 		for _, player in ipairs(Players:GetPlayers()) do
-			bannerEvent:FireClient(player, "WAVE " .. WaveManager.CurrentWave, 3)
+			bannerEvent:FireClient(player, title, 3)
 		end
 	end
 
-	local zombiesToSpawn = WavesConfig.GetZombieCount(WaveManager.CurrentWave)
-	ZombieManager.SpawnZombies(zombiesToSpawn, WaveManager.CurrentWave)
+	local zombiesToSpawn = WavesConfig.GetZombieCount(WaveManager.CurrentWave, WaveManager.CurrentLevel)
+	broadcastHUD("Level", WaveManager.CurrentLevel)
+	ZombieManager.SpawnZombies(zombiesToSpawn, WaveManager.CurrentWave, WaveManager.CurrentLevel)
 end
 
 function WaveManager.OnWaveComplete()
@@ -93,7 +110,46 @@ function WaveManager.OnWaveComplete()
 		end
 	end
 
+	if WaveManager.CurrentWave == 5 then
+		local nextLevel = WaveManager.CurrentLevel + 1
+		if nextLevel <= 4 then
+			local unlockEvent = game.ReplicatedStorage:FindFirstChild("LevelUnlock")
+			for _, player in ipairs(Players:GetPlayers()) do
+				if bannerEvent then
+					bannerEvent:FireClient(player, "LEVEL " .. tostring(WaveManager.CurrentLevel) .. " COMPLETE!", 4)
+				end
+				if WaveManager.CurrentLevel == 1 and unlockEvent then
+					unlockEvent:FireClient(player, nextLevel)
+				end
+			end
+		end
+	end
+
 	task.wait(2) -- Brief pause before intermission
+	WaveManager.StartIntermission()
+end
+
+function WaveManager.EnterLevel2()
+	if not WaveManager.Level2Unlocked then
+		warn("[WaveManager] Level 2 transition requested before unlock.")
+		return
+	end
+
+	WaveManager.CurrentLevel = 2
+	WaveManager.CurrentWave = 0
+	WaveManager.IsIntermission = false
+	WaveManager.Level2Unlocked = false
+	broadcastHUD("Level", WaveManager.CurrentLevel)
+	broadcastHUD("Wave", WaveManager.CurrentWave)
+
+	local bannerEvent = game.ReplicatedStorage:FindFirstChild("WaveBanner")
+	if bannerEvent then
+		for _, player in ipairs(Players:GetPlayers()) do
+			bannerEvent:FireClient(player, "LEVEL 2 STARTING", 4)
+		end
+	end
+
+	task.wait(1.5)
 	WaveManager.StartIntermission()
 end
 

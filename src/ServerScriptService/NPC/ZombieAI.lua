@@ -15,12 +15,38 @@ function ZombieAI.new(zombieModel, stats)
 	local self = setmetatable({}, ZombieAI)
 	
 	self.Model = zombieModel
-	self.Humanoid = zombieModel:WaitForChild("Humanoid")
-	self.HumanoidRootPart = zombieModel:WaitForChild("HumanoidRootPart")
+	self.Humanoid = zombieModel:FindFirstChildOfClass("Humanoid")
+	if not self.Humanoid then
+		self.Humanoid = zombieModel:WaitForChild("Humanoid", 5)
+	end
+	if not self.Humanoid then
+		error("[ZombieAI] No Humanoid found for zombie: " .. zombieModel.Name)
+	end
+	
+	-- Get root part with fallbacks
+	local rootPart = zombieModel:FindFirstChild("HumanoidRootPart")
+		or zombieModel.PrimaryPart
+		or zombieModel:FindFirstChild("Torso")
+		or zombieModel:FindFirstChild("UpperTorso")
+	
+	if not rootPart then
+		warn("[ZombieAI] No root part found for zombie: " .. zombieModel.Name)
+		-- Use first BasePart as fallback
+		for _, part in ipairs(zombieModel:GetDescendants()) do
+			if part:IsA("BasePart") then
+				rootPart = part
+				break
+			end
+		end
+	end
+	
+	self.HumanoidRootPart = rootPart
 	self.Stats = stats
 	
 	-- Prevent player network ownership from causing physics stuttering
-	self.HumanoidRootPart:SetNetworkOwner(nil)
+	if self.HumanoidRootPart then
+		self.HumanoidRootPart:SetNetworkOwner(nil)
+	end
 	
 	-- Apply stats
 	self.Humanoid.MaxHealth = stats.Health
@@ -57,6 +83,8 @@ function ZombieAI:GetClosestPlayer()
 	local closestPlayer = nil
 	local shortestDistance = DETECTION_RANGE
 	
+	if not self.HumanoidRootPart then return nil end
+	
 	for _, player in ipairs(Players:GetPlayers()) do
 		if player.Character and player.Character:FindFirstChild("Humanoid") and player.Character.Humanoid.Health > 0 then
 			local hrp = player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -90,7 +118,7 @@ function ZombieAI:AILoop()
 	while self.IsActive do
 		self.CurrentTarget = self:GetClosestPlayer()
 		
-		if self.CurrentTarget and self.CurrentTarget.Character and self.CurrentTarget.Character:FindFirstChild("HumanoidRootPart") then
+		if self.CurrentTarget and self.CurrentTarget.Character and self.CurrentTarget.Character:FindFirstChild("HumanoidRootPart") and self.HumanoidRootPart then
 			local targetPos = self.CurrentTarget.Character.HumanoidRootPart.Position
 			local distance = (self.HumanoidRootPart.Position - targetPos).Magnitude
 			
@@ -130,7 +158,7 @@ function ZombieAI:AILoop()
 							timeWaited += 0.1
 							
 							-- Responsive path recalculation: check if player moved while we are walking
-							if self.CurrentTarget and self.CurrentTarget.Character and self.CurrentTarget.Character:FindFirstChild("HumanoidRootPart") then
+							if self.CurrentTarget and self.CurrentTarget.Character and self.CurrentTarget.Character:FindFirstChild("HumanoidRootPart") and self.HumanoidRootPart then
 								local newTargetPos = self.CurrentTarget.Character.HumanoidRootPart.Position
 								if (newTargetPos - targetPos).Magnitude > 5 then
 									break
@@ -159,7 +187,9 @@ function ZombieAI:AILoop()
 			end
 		else
 			-- Idle behavior if no player found
-			self.Humanoid:MoveTo(self.HumanoidRootPart.Position)
+			if self.HumanoidRootPart then
+				self.Humanoid:MoveTo(self.HumanoidRootPart.Position)
+			end
 			task.wait(1)
 		end
 	end

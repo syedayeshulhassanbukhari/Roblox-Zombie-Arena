@@ -1,28 +1,56 @@
 local Zombies = {
 	Basic = {
 		Name = "Basic Zombie",
+		TemplateName = "Zombie",
 		Health = 50,
 		Damage = 10,
 		WalkSpeed = 10,
 		Reward = 5,
 		MinWave = 1,
+		MinLevel = 1,
 	},
 	Fast = {
 		Name = "Fast Zombie",
+		TemplateName = "Drooling Zombie",
 		Health = 40,
 		Damage = 15,
 		WalkSpeed = 16,
 		Reward = 8,
 		MinWave = 3,
+		MinLevel = 2,
 	},
 	Tank = {
 		Name = "Tank Zombie",
+		TemplateName = "Zombie Tank",
 		Health = 200,
 		Damage = 25,
 		WalkSpeed = 6,
 		Reward = 20,
+		MinWave = 4,
+		MinLevel = 2,
+	},
+	King = {
+		Name = "King Zombie",
+		TemplateName = "King Zombie Mini-Boss",
+		Health = 600,
+		Damage = 35,
+		WalkSpeed = 8,
+		Reward = 100,
 		MinWave = 5,
-	}
+		MinLevel = 1,
+		Boss = true,
+	},
+	FrostBoss = {
+		Name = "Frost Boss Zombie",
+		TemplateName = "Frost Boss Zombie",
+		Health = 800,
+		Damage = 40,
+		WalkSpeed = 7,
+		Reward = 150,
+		MinWave = 5,
+		MinLevel = 2,
+		Boss = true,
+	},
 }
 
 return Zombies

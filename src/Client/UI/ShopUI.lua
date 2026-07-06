@@ -1,36 +1,21 @@
 --[[
 	ShopUI (Client ModuleScript)
 	Displays the upgrade shop panel during intermission.
-	
-	Layout (per Memory.md):
-	  - Health Upgrade: +20 Max Health, 100 coins, max 5
-	  - Damage Upgrade: +10% Damage, 150 coins, max 5
-	  - Speed Upgrade: +2 WalkSpeed, 120 coins, max 5
-	  - Weapon purchases: Baseball Bat (100), Iron Sword (250), Assault Rifle (1000)
+	Items are filtered and locked based on the player's current arena level.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Players = game:GetService("Players")
+
+local UpgradesConfig = require(ReplicatedStorage.Shared.Config.Upgrades)
+local WeaponsConfig = require(ReplicatedStorage.Shared.Config.Weapons)
 
 local ShopUI = {}
 
 local screenGui = nil
 local shopFrame = nil
-local player = Players.LocalPlayer
+local levelLabel = nil
 local currentCoins = 0
-
--- Upgrade data (mirrors server config)
-local upgradeData = {
-	{ Key = "Health", Name = "Health Upgrade", Desc = "+20 Max Health", Cost = 100, MaxLevel = 5 },
-	{ Key = "Damage", Name = "Damage Upgrade", Desc = "+10% Damage", Cost = 150, MaxLevel = 5 },
-	{ Key = "Speed", Name = "Speed Upgrade", Desc = "+2 WalkSpeed", Cost = 120, MaxLevel = 5 },
-}
-
-local weaponData = {
-	{ Key = "Baseball Bat", Name = "Baseball Bat", Desc = "25 Damage", Cost = 100 },
-	{ Key = "Iron Sword", Name = "Iron Sword", Desc = "40 Damage", Cost = 250 },
-	{ Key = "Assault Rifle", Name = "Assault Rifle", Desc = "10 Damage, 8 RPS", Cost = 1000 },
-}
+local currentLevel = 1
 
 local upgradeButtons = {}
 local weaponButtons = {}
@@ -41,12 +26,63 @@ local COLORS = {
 	Button = Color3.fromRGB(50, 50, 75),
 	ButtonHover = Color3.fromRGB(70, 70, 100),
 	Disabled = Color3.fromRGB(60, 60, 60),
+	Locked = Color3.fromRGB(45, 45, 58),
 	Gold = Color3.fromRGB(255, 215, 0),
 	Green = Color3.fromRGB(76, 209, 55),
 	Red = Color3.fromRGB(232, 65, 24),
 	White = Color3.fromRGB(255, 255, 255),
 	LightGray = Color3.fromRGB(180, 180, 200),
 }
+
+local function buildUpgradeList()
+	local list = {}
+	for key, config in pairs(UpgradesConfig) do
+		table.insert(list, {
+			Key = key,
+			Name = config.Name,
+			Desc = config.Description,
+			Cost = config.Cost,
+			MaxLevel = config.MaxLevel,
+			RequiredLevel = config.RequiredLevel or 1,
+		})
+	end
+	table.sort(list, function(a, b)
+		if a.RequiredLevel == b.RequiredLevel then
+			return a.Name < b.Name
+		end
+		return a.RequiredLevel < b.RequiredLevel
+	end)
+	return list
+end
+
+local function buildWeaponList()
+	local list = {}
+	for key, config in pairs(WeaponsConfig) do
+		if config.Cost and config.Cost > 0 then
+			local desc = tostring(config.Damage) .. " Damage"
+			if config.Range and config.Range > 20 then
+				desc = desc .. ", ranged"
+			end
+			table.insert(list, {
+				Key = key,
+				Name = config.Name,
+				Desc = desc,
+				Cost = config.Cost,
+				RequiredLevel = config.RequiredLevel or 1,
+			})
+		end
+	end
+	table.sort(list, function(a, b)
+		if a.RequiredLevel == b.RequiredLevel then
+			return a.Cost < b.Cost
+		end
+		return a.RequiredLevel < b.RequiredLevel
+	end)
+	return list
+end
+
+local upgradeData = buildUpgradeList()
+local weaponData = buildWeaponList()
 
 function ShopUI.Init(gui)
 	screenGui = gui
@@ -55,10 +91,9 @@ function ShopUI.Init(gui)
 end
 
 function ShopUI.CreateShopPanel()
-	-- Main shop frame (centered, hidden by default)
 	shopFrame = Instance.new("Frame")
 	shopFrame.Name = "ShopPanel"
-	shopFrame.Size = UDim2.new(0, 420, 0, 520)
+	shopFrame.Size = UDim2.new(0, 460, 0, 560)
 	shopFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
 	shopFrame.AnchorPoint = Vector2.new(0.5, 0.5)
 	shopFrame.BackgroundColor3 = COLORS.Panel
@@ -76,7 +111,6 @@ function ShopUI.CreateShopPanel()
 	shopStroke.Thickness = 2
 	shopStroke.Parent = shopFrame
 
-	-- Header
 	local header = Instance.new("Frame")
 	header.Size = UDim2.new(1, 0, 0, 50)
 	header.BackgroundColor3 = COLORS.Header
@@ -87,7 +121,6 @@ function ShopUI.CreateShopPanel()
 	headerCorner.CornerRadius = UDim.new(0, 16)
 	headerCorner.Parent = header
 
-	-- Fix bottom corners of header
 	local headerFix = Instance.new("Frame")
 	headerFix.Size = UDim2.new(1, 0, 0, 16)
 	headerFix.Position = UDim2.new(0, 0, 1, -16)
@@ -99,19 +132,18 @@ function ShopUI.CreateShopPanel()
 	headerTitle.Size = UDim2.new(1, -60, 1, 0)
 	headerTitle.Position = UDim2.new(0, 15, 0, 0)
 	headerTitle.BackgroundTransparency = 1
-	headerTitle.Text = "🛒 UPGRADE SHOP"
+	headerTitle.Text = "UPGRADE SHOP"
 	headerTitle.TextColor3 = COLORS.White
 	headerTitle.TextSize = 20
 	headerTitle.Font = Enum.Font.GothamBlack
 	headerTitle.TextXAlignment = Enum.TextXAlignment.Left
 	headerTitle.Parent = header
 
-	-- Close button
 	local closeBtn = Instance.new("TextButton")
 	closeBtn.Size = UDim2.new(0, 36, 0, 36)
 	closeBtn.Position = UDim2.new(1, -44, 0, 7)
 	closeBtn.BackgroundColor3 = COLORS.Red
-	closeBtn.Text = "✕"
+	closeBtn.Text = "X"
 	closeBtn.TextColor3 = COLORS.White
 	closeBtn.TextSize = 18
 	closeBtn.Font = Enum.Font.GothamBold
@@ -126,84 +158,117 @@ function ShopUI.CreateShopPanel()
 		ShopUI.SetVisible(false)
 	end)
 
-	-- Coin display in shop
+	levelLabel = Instance.new("TextLabel")
+	levelLabel.Name = "ShopLevel"
+	levelLabel.Size = UDim2.new(1, -20, 0, 20)
+	levelLabel.Position = UDim2.new(0, 10, 0, 56)
+	levelLabel.BackgroundTransparency = 1
+	levelLabel.Text = "Arena Level 1 Shop"
+	levelLabel.TextColor3 = COLORS.LightGray
+	levelLabel.TextSize = 14
+	levelLabel.Font = Enum.Font.GothamBold
+	levelLabel.TextXAlignment = Enum.TextXAlignment.Left
+	levelLabel.Parent = shopFrame
+
 	local coinDisplay = Instance.new("TextLabel")
 	coinDisplay.Name = "ShopCoins"
 	coinDisplay.Size = UDim2.new(1, -20, 0, 24)
-	coinDisplay.Position = UDim2.new(0, 10, 0, 56)
+	coinDisplay.Position = UDim2.new(0, 10, 0, 78)
 	coinDisplay.BackgroundTransparency = 1
-	coinDisplay.Text = "💰 " .. tostring(currentCoins) .. " Coins"
+	coinDisplay.Text = "Coins: " .. tostring(currentCoins)
 	coinDisplay.TextColor3 = COLORS.Gold
 	coinDisplay.TextSize = 16
 	coinDisplay.Font = Enum.Font.GothamBold
 	coinDisplay.TextXAlignment = Enum.TextXAlignment.Left
 	coinDisplay.Parent = shopFrame
 
-	-- ═══ UPGRADES SECTION ═══
-	local upgradeTitle = Instance.new("TextLabel")
-	upgradeTitle.Size = UDim2.new(1, -20, 0, 22)
-	upgradeTitle.Position = UDim2.new(0, 10, 0, 86)
-	upgradeTitle.BackgroundTransparency = 1
-	upgradeTitle.Text = "— UPGRADES —"
-	upgradeTitle.TextColor3 = COLORS.LightGray
-	upgradeTitle.TextSize = 13
-	upgradeTitle.Font = Enum.Font.GothamBold
-	upgradeTitle.Parent = shopFrame
+	local scrollFrame = Instance.new("ScrollingFrame")
+	scrollFrame.Name = "ShopScroll"
+	scrollFrame.Size = UDim2.new(1, -20, 1, -118)
+	scrollFrame.Position = UDim2.new(0, 10, 0, 108)
+	scrollFrame.BackgroundTransparency = 1
+	scrollFrame.BorderSizePixel = 0
+	scrollFrame.ScrollBarThickness = 6
+	scrollFrame.CanvasSize = UDim2.new(0, 0, 0, 0)
+	scrollFrame.Parent = shopFrame
 
-	local yOffset = 112
-	for i, data in ipairs(upgradeData) do
-		local btn = ShopUI.CreateItemButton(shopFrame, data.Name, data.Desc, data.Cost, "Lv 0/" .. data.MaxLevel, yOffset)
+	local layout = Instance.new("UIListLayout")
+	layout.Padding = UDim.new(0, 8)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = scrollFrame
+
+	local function addSection(title, layoutOrder)
+		local label = Instance.new("TextLabel")
+		label.Size = UDim2.new(1, -8, 0, 22)
+		label.BackgroundTransparency = 1
+		label.Text = title
+		label.TextColor3 = COLORS.LightGray
+		label.TextSize = 13
+		label.Font = Enum.Font.GothamBold
+		label.TextXAlignment = Enum.TextXAlignment.Left
+		label.LayoutOrder = layoutOrder
+		label.Parent = scrollFrame
+		return label
+	end
+
+	local order = 1
+	addSection("UPGRADES", order)
+	order += 1
+
+	for _, data in ipairs(upgradeData) do
+		local btn = ShopUI.CreateItemButton(scrollFrame, data.Name, data.Desc, data.Cost, "Lv 0/" .. data.MaxLevel, order)
+		btn:SetAttribute("RequiredLevel", data.RequiredLevel)
 		btn.MouseButton1Click:Connect(function()
-			local purchaseEvent = ReplicatedStorage:FindFirstChild("PurchaseRequest")
-			if purchaseEvent then
-				purchaseEvent:FireServer("Upgrade", data.Key)
+			if currentLevel >= data.RequiredLevel then
+				local purchaseEvent = ReplicatedStorage:FindFirstChild("PurchaseRequest")
+				if purchaseEvent then
+					purchaseEvent:FireServer("Upgrade", data.Key)
+				end
 			end
 		end)
 		upgradeButtons[data.Key] = btn
-		yOffset = yOffset + 60
+		order += 1
 	end
 
-	-- ═══ WEAPONS SECTION ═══
-	local weaponTitle = Instance.new("TextLabel")
-	weaponTitle.Size = UDim2.new(1, -20, 0, 22)
-	weaponTitle.Position = UDim2.new(0, 10, 0, yOffset + 5)
-	weaponTitle.BackgroundTransparency = 1
-	weaponTitle.Text = "— WEAPONS —"
-	weaponTitle.TextColor3 = COLORS.LightGray
-	weaponTitle.TextSize = 13
-	weaponTitle.Font = Enum.Font.GothamBold
-	weaponTitle.Parent = shopFrame
+	addSection("WEAPONS", order)
+	order += 1
 
-	yOffset = yOffset + 30
-	for i, data in ipairs(weaponData) do
-		local btn = ShopUI.CreateItemButton(shopFrame, data.Name, data.Desc, data.Cost, "BUY", yOffset)
+	for _, data in ipairs(weaponData) do
+		local btn = ShopUI.CreateItemButton(scrollFrame, data.Name, data.Desc, data.Cost, "BUY", order)
+		btn:SetAttribute("RequiredLevel", data.RequiredLevel)
 		btn.MouseButton1Click:Connect(function()
-			local purchaseEvent = ReplicatedStorage:FindFirstChild("PurchaseRequest")
-			if purchaseEvent then
-				purchaseEvent:FireServer("Weapon", data.Key)
+			if currentLevel >= data.RequiredLevel then
+				local purchaseEvent = ReplicatedStorage:FindFirstChild("PurchaseRequest")
+				if purchaseEvent then
+					purchaseEvent:FireServer("Weapon", data.Key)
+				end
 			end
 		end)
 		weaponButtons[data.Key] = btn
-		yOffset = yOffset + 60
+		order += 1
 	end
+
+	layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+		scrollFrame.CanvasSize = UDim2.new(0, 0, 0, layout.AbsoluteContentSize.Y + 12)
+	end)
+	scrollFrame.CanvasSize = UDim2.new(0, 0, 0, layout.AbsoluteContentSize.Y + 12)
 end
 
-function ShopUI.CreateItemButton(parent, name, desc, cost, status, yPos)
+function ShopUI.CreateItemButton(parent, name, desc, cost, status, layoutOrder)
 	local btn = Instance.new("TextButton")
 	btn.Name = name
-	btn.Size = UDim2.new(1, -20, 0, 52)
-	btn.Position = UDim2.new(0, 10, 0, yPos)
+	btn.Size = UDim2.new(1, -8, 0, 52)
 	btn.BackgroundColor3 = COLORS.Button
 	btn.BorderSizePixel = 0
 	btn.Text = ""
 	btn.AutoButtonColor = false
+	btn.LayoutOrder = layoutOrder or 0
 	btn.Parent = parent
 
 	local btnCorner = Instance.new("UICorner")
 	btnCorner.CornerRadius = UDim.new(0, 10)
 	btnCorner.Parent = btn
 
-	-- Item name
 	local nameLabel = Instance.new("TextLabel")
 	nameLabel.Name = "ItemName"
 	nameLabel.Size = UDim2.new(0.55, 0, 0, 20)
@@ -216,7 +281,6 @@ function ShopUI.CreateItemButton(parent, name, desc, cost, status, yPos)
 	nameLabel.TextXAlignment = Enum.TextXAlignment.Left
 	nameLabel.Parent = btn
 
-	-- Description
 	local descLabel = Instance.new("TextLabel")
 	descLabel.Name = "ItemDesc"
 	descLabel.Size = UDim2.new(0.55, 0, 0, 16)
@@ -229,24 +293,22 @@ function ShopUI.CreateItemButton(parent, name, desc, cost, status, yPos)
 	descLabel.TextXAlignment = Enum.TextXAlignment.Left
 	descLabel.Parent = btn
 
-	-- Cost
 	local costLabel = Instance.new("TextLabel")
 	costLabel.Name = "CostLabel"
 	costLabel.Size = UDim2.new(0, 80, 0, 20)
 	costLabel.Position = UDim2.new(1, -160, 0, 6)
 	costLabel.BackgroundTransparency = 1
-	costLabel.Text = "💰 " .. tostring(cost)
+	costLabel.Text = tostring(cost)
 	costLabel.TextColor3 = COLORS.Gold
 	costLabel.TextSize = 13
 	costLabel.Font = Enum.Font.GothamBold
 	costLabel.TextXAlignment = Enum.TextXAlignment.Right
 	costLabel.Parent = btn
 
-	-- Status label (level or "BUY")
 	local statusLabel = Instance.new("TextLabel")
 	statusLabel.Name = "StatusLabel"
-	statusLabel.Size = UDim2.new(0, 70, 0, 20)
-	statusLabel.Position = UDim2.new(1, -78, 0, 16)
+	statusLabel.Size = UDim2.new(0, 90, 0, 20)
+	statusLabel.Position = UDim2.new(1, -98, 0, 16)
 	statusLabel.BackgroundTransparency = 1
 	statusLabel.Text = status
 	statusLabel.TextColor3 = COLORS.Green
@@ -255,25 +317,26 @@ function ShopUI.CreateItemButton(parent, name, desc, cost, status, yPos)
 	statusLabel.TextXAlignment = Enum.TextXAlignment.Right
 	statusLabel.Parent = btn
 
-	-- Hover effect
 	btn.MouseEnter:Connect(function()
-		btn.BackgroundColor3 = COLORS.ButtonHover
+		if btn.BackgroundColor3 ~= COLORS.Disabled and btn.BackgroundColor3 ~= COLORS.Locked then
+			btn.BackgroundColor3 = COLORS.ButtonHover
+		end
 	end)
 	btn.MouseLeave:Connect(function()
-		btn.BackgroundColor3 = COLORS.Button
+		if btn.BackgroundColor3 ~= COLORS.Disabled and btn.BackgroundColor3 ~= COLORS.Locked then
+			btn.BackgroundColor3 = COLORS.Button
+		end
 	end)
 
 	return btn
 end
 
 function ShopUI.ConnectEvents()
-	-- Shop toggle
 	local shopToggle = ReplicatedStorage:WaitForChild("ShopToggle")
 	shopToggle.OnClientEvent:Connect(function(isOpen)
 		ShopUI.SetVisible(isOpen)
 	end)
 
-	-- Purchase results
 	local purchaseResult = ReplicatedStorage:WaitForChild("PurchaseResult")
 	purchaseResult.OnClientEvent:Connect(function(successOrType, ...)
 		if successOrType == "ShopData" then
@@ -288,19 +351,79 @@ function ShopUI.ConnectEvents()
 		end
 	end)
 
-	-- Coin updates
 	local coinEvent = ReplicatedStorage:WaitForChild("CoinUpdate")
 	coinEvent.OnClientEvent:Connect(function(amount)
 		currentCoins = amount
 		ShopUI.UpdateCoinDisplay()
 	end)
+
+	local hudEvent = ReplicatedStorage:WaitForChild("HUDUpdate")
+	hudEvent.OnClientEvent:Connect(function(dataType, value)
+		if dataType == "Level" then
+			currentLevel = value or 1
+			ShopUI.UpdateLevelDisplay()
+		end
+	end)
+end
+
+function ShopUI.UpdateLevelDisplay()
+	if levelLabel then
+		levelLabel.Text = "Arena Level " .. tostring(currentLevel) .. " Shop"
+	end
+	ShopUI.RefreshAvailability()
+end
+
+function ShopUI.RefreshAvailability()
+	local function refreshButton(btn, requiredLevel, defaultStatus, isOwned, isMax)
+		if not btn then return end
+		local statusLabel = btn:FindFirstChild("StatusLabel")
+		if isOwned then
+			btn.BackgroundColor3 = COLORS.Disabled
+			if statusLabel then
+				statusLabel.Text = "OWNED"
+				statusLabel.TextColor3 = COLORS.Gold
+			end
+			return
+		end
+		if isMax then
+			btn.BackgroundColor3 = COLORS.Disabled
+			if statusLabel then
+				statusLabel.Text = "MAX"
+				statusLabel.TextColor3 = COLORS.Gold
+			end
+			return
+		end
+		if currentLevel < requiredLevel then
+			btn.BackgroundColor3 = COLORS.Locked
+			if statusLabel then
+				statusLabel.Text = "LV " .. tostring(requiredLevel)
+				statusLabel.TextColor3 = COLORS.Red
+			end
+			return
+		end
+		btn.BackgroundColor3 = COLORS.Button
+		if statusLabel then
+			statusLabel.Text = defaultStatus
+			statusLabel.TextColor3 = COLORS.Green
+		end
+	end
+
+	for _, info in ipairs(upgradeData) do
+		local btn = upgradeButtons[info.Key]
+		local level = 0
+		refreshButton(btn, info.RequiredLevel, "Lv " .. level .. "/" .. info.MaxLevel, false, level >= info.MaxLevel)
+	end
+
+	for _, info in ipairs(weaponData) do
+		local btn = weaponButtons[info.Key]
+		refreshButton(btn, info.RequiredLevel, "BUY", false, false)
+	end
 end
 
 function ShopUI.SetVisible(visible)
 	if shopFrame then
 		shopFrame.Visible = visible
 		if visible then
-			-- Request fresh data from server
 			local requestEvent = ReplicatedStorage:FindFirstChild("RequestShopData")
 			if requestEvent then
 				requestEvent:FireServer()
@@ -313,7 +436,7 @@ function ShopUI.UpdateCoinDisplay()
 	if shopFrame then
 		local coinLabel = shopFrame:FindFirstChild("ShopCoins")
 		if coinLabel then
-			coinLabel.Text = "💰 " .. tostring(currentCoins) .. " Coins"
+			coinLabel.Text = "Coins: " .. tostring(currentCoins)
 		end
 	end
 end
@@ -321,20 +444,30 @@ end
 function ShopUI.UpdateFromData(data)
 	if not data then return end
 	currentCoins = data.Coins or 0
+	currentLevel = data.CurrentLevel or currentLevel
 	ShopUI.UpdateCoinDisplay()
+	ShopUI.UpdateLevelDisplay()
 
-	-- Update upgrade button levels
 	for _, info in ipairs(upgradeData) do
 		local btn = upgradeButtons[info.Key]
 		if btn then
 			local level = data[info.Key .. "UpgradeLevel"] or 0
 			local statusLabel = btn:FindFirstChild("StatusLabel")
-			if statusLabel then
-				if level >= info.MaxLevel then
+			if currentLevel < info.RequiredLevel then
+				btn.BackgroundColor3 = COLORS.Locked
+				if statusLabel then
+					statusLabel.Text = "LV " .. tostring(info.RequiredLevel)
+					statusLabel.TextColor3 = COLORS.Red
+				end
+			elseif level >= info.MaxLevel then
+				btn.BackgroundColor3 = COLORS.Disabled
+				if statusLabel then
 					statusLabel.Text = "MAX"
 					statusLabel.TextColor3 = COLORS.Gold
-					btn.BackgroundColor3 = COLORS.Disabled
-				else
+				end
+			else
+				btn.BackgroundColor3 = COLORS.Button
+				if statusLabel then
 					statusLabel.Text = "Lv " .. level .. "/" .. info.MaxLevel
 					statusLabel.TextColor3 = COLORS.Green
 				end
@@ -342,18 +475,26 @@ function ShopUI.UpdateFromData(data)
 		end
 	end
 
-	-- Update weapon buttons
 	local ownedWeapons = data.PurchasedWeapons or "Wooden Bat"
 	for _, info in ipairs(weaponData) do
 		local btn = weaponButtons[info.Key]
 		if btn then
 			local statusLabel = btn:FindFirstChild("StatusLabel")
-			if statusLabel then
-				if string.find(ownedWeapons, info.Key, 1, true) then
+			if currentLevel < info.RequiredLevel then
+				btn.BackgroundColor3 = COLORS.Locked
+				if statusLabel then
+					statusLabel.Text = "LV " .. tostring(info.RequiredLevel)
+					statusLabel.TextColor3 = COLORS.Red
+				end
+			elseif string.find(ownedWeapons, info.Key, 1, true) then
+				btn.BackgroundColor3 = COLORS.Disabled
+				if statusLabel then
 					statusLabel.Text = "OWNED"
 					statusLabel.TextColor3 = COLORS.Gold
-					btn.BackgroundColor3 = COLORS.Disabled
-				else
+				end
+			else
+				btn.BackgroundColor3 = COLORS.Button
+				if statusLabel then
 					statusLabel.Text = "BUY"
 					statusLabel.TextColor3 = COLORS.Green
 				end
@@ -362,11 +503,10 @@ function ShopUI.UpdateFromData(data)
 	end
 end
 
-function ShopUI.OnPurchaseSuccess(itemName, newLevel, newCoins)
+function ShopUI.OnPurchaseSuccess(_itemName, _newLevel, newCoins)
 	currentCoins = newCoins or currentCoins
 	ShopUI.UpdateCoinDisplay()
 
-	-- Re-request full data to refresh buttons
 	local requestEvent = ReplicatedStorage:FindFirstChild("RequestShopData")
 	if requestEvent then
 		requestEvent:FireServer()
@@ -374,7 +514,6 @@ function ShopUI.OnPurchaseSuccess(itemName, newLevel, newCoins)
 end
 
 function ShopUI.OnPurchaseFail(reason)
-	-- Brief red flash feedback (could be enhanced)
 	print("[ShopUI] Purchase failed: " .. tostring(reason))
 end
 

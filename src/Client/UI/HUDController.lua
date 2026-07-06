@@ -41,12 +41,14 @@ function HUDController.CreateHUD()
 	-- ═══ BOTTOM-LEFT HUD PANEL ═══
 	local hudFrame = Instance.new("Frame")
 	hudFrame.Name = "HUDPanel"
-	hudFrame.Size = UDim2.new(0, 280, 0, 140)
-	hudFrame.Position = UDim2.new(0, 20, 1, -160)
+	hudFrame.Size = UDim2.new(0, 280, 0, 210)
+	hudFrame.Position = UDim2.new(0, 20, 1, -220)
 	hudFrame.BackgroundColor3 = COLORS.Panel
 	hudFrame.BackgroundTransparency = 0.3
 	hudFrame.BorderSizePixel = 0
 	hudFrame.Parent = screenGui
+
+    elements.HUDPanel = hudFrame
 
 	local hudCorner = Instance.new("UICorner")
 	hudCorner.CornerRadius = UDim.new(0, 12)
@@ -151,11 +153,75 @@ function HUDController.CreateHUD()
 	zombieLabel.Parent = hudFrame
 	elements.ZombieLabel = zombieLabel
 
+	local levelLabel = Instance.new("TextLabel")
+	levelLabel.Name = "LevelLabel"
+	levelLabel.Size = UDim2.new(1, -20, 0, 20)
+	levelLabel.Position = UDim2.new(0, 10, 0, 112)
+	levelLabel.BackgroundTransparency = 1
+	levelLabel.Text = "Level: 1"
+	levelLabel.TextColor3 = COLORS.WaveText
+	levelLabel.TextSize = 16
+	levelLabel.Font = Enum.Font.GothamBold
+	levelLabel.TextXAlignment = Enum.TextXAlignment.Left
+	levelLabel.Parent = hudFrame
+	elements.LevelLabel = levelLabel
+
+	-- Boss health bar
+	local bossHealthLabel = Instance.new("TextLabel")
+	bossHealthLabel.Name = "BossHealthLabel"
+	bossHealthLabel.Size = UDim2.new(1, -20, 0, 18)
+	bossHealthLabel.Position = UDim2.new(0, 10, 0, 136)
+	bossHealthLabel.BackgroundTransparency = 1
+	bossHealthLabel.Text = "BOSS HEALTH"
+	bossHealthLabel.TextColor3 = COLORS.ZombieText
+	bossHealthLabel.TextSize = 14
+	bossHealthLabel.Font = Enum.Font.GothamBold
+	bossHealthLabel.TextXAlignment = Enum.TextXAlignment.Left
+	bossHealthLabel.Visible = false
+	bossHealthLabel.Parent = hudFrame
+	elements.BossHealthLabel = bossHealthLabel
+
+	local bossBarBg = Instance.new("Frame")
+	bossBarBg.Name = "BossHealthBarBg"
+	bossBarBg.Size = UDim2.new(1, -20, 0, 16)
+	bossBarBg.Position = UDim2.new(0, 10, 0, 158)
+	bossBarBg.BackgroundColor3 = Color3.fromRGB(50, 20, 20)
+	bossBarBg.BorderSizePixel = 0
+	bossBarBg.Visible = false
+	bossBarBg.Parent = hudFrame
+
+	local bossBarCorner = Instance.new("UICorner")
+	bossBarCorner.CornerRadius = UDim.new(0, 6)
+	bossBarCorner.Parent = bossBarBg
+
+	local bossBarFill = Instance.new("Frame")
+	bossBarFill.Name = "BossHealthBarFill"
+	bossBarFill.Size = UDim2.new(0, 0, 1, 0)
+	bossBarFill.BackgroundColor3 = Color3.fromRGB(255, 70, 70)
+	bossBarFill.BorderSizePixel = 0
+	bossBarFill.Parent = bossBarBg
+
+	local bossHealthText = Instance.new("TextLabel")
+	bossHealthText.Name = "BossHealthText"
+	bossHealthText.Size = UDim2.new(1, 0, 1, 0)
+	bossHealthText.Position = UDim2.new(0, 0, 0, 0)
+	bossHealthText.BackgroundTransparency = 1
+	bossHealthText.Text = ""
+	bossHealthText.TextColor3 = COLORS.White
+	bossHealthText.TextSize = 12
+	bossHealthText.Font = Enum.Font.GothamBold
+	bossHealthText.TextXAlignment = Enum.TextXAlignment.Center
+	bossHealthText.TextYAlignment = Enum.TextYAlignment.Center
+	bossHealthText.Parent = bossBarBg
+	elements.BossHealthBar = bossBarBg
+	elements.BossHealthFill = bossBarFill
+	elements.BossHealthText = bossHealthText
+
 	-- Shop button
 	local shopButton = Instance.new("TextButton")
 	shopButton.Name = "ShopButton"
 	shopButton.Size = UDim2.new(1, -20, 0, 28)
-	shopButton.Position = UDim2.new(0, 10, 0, 114)
+	shopButton.Position = UDim2.new(0, 10, 0, 190)
 	shopButton.BackgroundColor3 = COLORS.ShopButton
 	shopButton.Text = "🛒 SHOP"
 	shopButton.TextColor3 = COLORS.White
@@ -169,32 +235,121 @@ function HUDController.CreateHUD()
 	sbCorner.CornerRadius = UDim.new(0, 8)
 	sbCorner.Parent = shopButton
 	elements.ShopButton = shopButton
+
+	-- Level unlock popup
+	local unlockOverlay = Instance.new("Frame")
+	unlockOverlay.Name = "LevelUnlockOverlay"
+	unlockOverlay.Size = UDim2.new(1, 0, 1, 0)
+	unlockOverlay.Position = UDim2.new(0, 0, 0, 0)
+	unlockOverlay.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+	unlockOverlay.BackgroundTransparency = 0.5
+	unlockOverlay.Visible = false
+	unlockOverlay.ZIndex = 50
+	unlockOverlay.Parent = screenGui
+	elements.LevelUnlockOverlay = unlockOverlay
+
+	local unlockPanel = Instance.new("Frame")
+	unlockPanel.Name = "LevelUnlockPanel"
+	unlockPanel.Size = UDim2.new(0, 360, 0, 180)
+	unlockPanel.Position = UDim2.new(0.5, 0, 0.4, 0)
+	unlockPanel.AnchorPoint = Vector2.new(0.5, 0.5)
+	unlockPanel.BackgroundColor3 = COLORS.Panel
+	unlockPanel.BackgroundTransparency = 0.05
+	unlockPanel.BorderSizePixel = 0
+	unlockPanel.Parent = unlockOverlay
+
+	local unlockCorner = Instance.new("UICorner")
+	unlockCorner.CornerRadius = UDim.new(0, 16)
+	unlockCorner.Parent = unlockPanel
+
+	local unlockTitle = Instance.new("TextLabel")
+	unlockTitle.Name = "LevelUnlockTitle"
+	unlockTitle.Size = UDim2.new(1, -20, 0, 40)
+	unlockTitle.Position = UDim2.new(0, 10, 0, 16)
+	unlockTitle.BackgroundTransparency = 1
+	unlockTitle.Text = "LEVEL 2 UNLOCKED"
+	unlockTitle.TextColor3 = COLORS.White
+	unlockTitle.TextSize = 26
+	unlockTitle.Font = Enum.Font.GothamBlack
+	unlockTitle.TextXAlignment = Enum.TextXAlignment.Center
+	unlockTitle.Parent = unlockPanel
+	elements.LevelUnlockTitle = unlockTitle
+
+	local unlockText = Instance.new("TextLabel")
+	unlockText.Name = "LevelUnlockText"
+	unlockText.Size = UDim2.new(1, -20, 0, 60)
+	unlockText.Position = UDim2.new(0, 10, 0, 70)
+	unlockText.BackgroundTransparency = 1
+	unlockText.Text = "You survived the boss wave. Enter Level 2 to continue!"
+	unlockText.TextColor3 = COLORS.LightGray
+	unlockText.TextSize = 16
+	unlockText.Font = Enum.Font.Gotham
+	unlockText.TextWrapped = true
+	unlockText.TextXAlignment = Enum.TextXAlignment.Center
+	unlockText.Parent = unlockPanel
+	elements.LevelUnlockText = unlockText
+
+	local unlockButton = Instance.new("TextButton")
+	unlockButton.Name = "LevelUnlockButton"
+	unlockButton.Size = UDim2.new(0, 200, 0, 44)
+	unlockButton.Position = UDim2.new(0.5, 0, 1, -60)
+	unlockButton.AnchorPoint = Vector2.new(0.5, 1)
+	unlockButton.BackgroundColor3 = COLORS.ShopButton
+	unlockButton.Text = "ENTER LEVEL 2"
+	unlockButton.TextColor3 = COLORS.White
+	unlockButton.TextSize = 16
+	unlockButton.Font = Enum.Font.GothamBold
+	unlockButton.BorderSizePixel = 0
+	unlockButton.Parent = unlockPanel
+	elements.LevelUnlockButton = unlockButton
+
+	local btnCorner = Instance.new("UICorner")
+	btnCorner.CornerRadius = UDim.new(0, 12)
+	btnCorner.Parent = unlockButton
+
+	unlockButton.MouseButton1Click:Connect(function()
+		HUDController.RequestLevelTransition()
+	end)
 end
 
 function HUDController.ConnectEvents()
 	-- Coin updates
 	local coinEvent = ReplicatedStorage:WaitForChild("CoinUpdate")
 	coinEvent.OnClientEvent:Connect(function(amount)
-	HUDController.UpdateCoins(amount)
-end)
+		HUDController.UpdateCoins(amount)
+	end)
 
--- HUD updates (wave, zombies, etc.)
-local hudEvent = ReplicatedStorage:WaitForChild("HUDUpdate")
-hudEvent.OnClientEvent:Connect(function(dataType, value)
-if dataType == "Wave" then
-	HUDController.UpdateWave(value)
-elseif dataType == "ZombiesRemaining" then
-	HUDController.UpdateZombies(value)
-elseif dataType == "Coins" then
-	HUDController.UpdateCoins(value)
-end
-end)
+	-- HUD updates (wave, level, zombies, etc.)
+	local hudEvent = ReplicatedStorage:WaitForChild("HUDUpdate")
+	hudEvent.OnClientEvent:Connect(function(dataType, value)
+		if dataType == "Wave" then
+			HUDController.UpdateWave(value)
+		elseif dataType == "Level" then
+			HUDController.UpdateLevel(value)
+		elseif dataType == "ZombiesRemaining" then
+			HUDController.UpdateZombies(value)
+		elseif dataType == "Coins" then
+			HUDController.UpdateCoins(value)
+		end
+	end)
 
--- Hit feedback
-local hitEvent = ReplicatedStorage:WaitForChild("HitFeedback")
-hitEvent.OnClientEvent:Connect(function(zombieName, damage)
-HUDController.ShowHitFeedback(damage)
-end)
+	-- Boss health updates
+	local bossHealthEvent = ReplicatedStorage:WaitForChild("BossHealthUpdate")
+	bossHealthEvent.OnClientEvent:Connect(function(currentHealth, maxHealth)
+		HUDController.UpdateBossHealth(currentHealth, maxHealth)
+	end)
+
+	-- Level unlock notification
+	local levelUnlockEvent = ReplicatedStorage:WaitForChild("LevelUnlock")
+	levelUnlockEvent.OnClientEvent:Connect(function(level)
+		HUDController.ShowLevelUnlock(level)
+	end)
+
+	-- Hit feedback
+	local hitEvent = ReplicatedStorage:WaitForChild("HitFeedback")
+	hitEvent.OnClientEvent:Connect(function(zombieName, damage)
+		HUDController.ShowHitFeedback(damage)
+	end)
 end
 
 function HUDController.ConnectHealthBar()
@@ -248,15 +403,88 @@ function HUDController.UpdateWave(wave)
 	end
 end
 
+function HUDController.UpdateLevel(level)
+	if elements.LevelLabel then
+		elements.LevelLabel.Text = "Level: " .. tostring(level)
+	end
+end
+
 function HUDController.UpdateZombies(count)
 	if elements.ZombieLabel then
 		elements.ZombieLabel.Text = "🧟 " .. tostring(count)
 	end
 end
 
+function HUDController.UpdateBossHealth(currentHealth, maxHealth)
+	if not elements.BossHealthBar or not elements.BossHealthFill or not elements.BossHealthLabel or not elements.BossHealthText then
+		return
+	end
+
+	if maxHealth <= 0 or currentHealth <= 0 then
+		elements.BossHealthBar.Visible = false
+		elements.BossHealthLabel.Visible = false
+		return
+	end
+
+	local ratio = math.clamp(currentHealth / maxHealth, 0, 1)
+	elements.BossHealthFill.Size = UDim2.new(ratio, 0, 1, 0)
+	elements.BossHealthText.Text = string.format("%d / %d", math.floor(currentHealth), math.floor(maxHealth))
+	elements.BossHealthBar.Visible = true
+	elements.BossHealthLabel.Visible = true
+end
+
+function HUDController.ShowLevelUnlock(level)
+	if not elements.LevelUnlockOverlay or not elements.LevelUnlockTitle then
+		return
+	end
+
+	elements.LevelUnlockTitle.Text = "LEVEL " .. tostring(level) .. " UNLOCKED"
+	if elements.LevelUnlockText then
+		elements.LevelUnlockText.Text = "You survived the boss wave. Press the button to enter Level " .. tostring(level) .. "."
+	end
+
+	if elements.LevelUnlockButton then
+		elements.LevelUnlockButton.Text = "ENTER LEVEL " .. tostring(level)
+		elements.LevelUnlockButton.Active = true
+	end
+
+	elements.LevelUnlockOverlay.Visible = true
+end
+
+function HUDController.HideLevelUnlock()
+	if elements.LevelUnlockOverlay then
+		elements.LevelUnlockOverlay.Visible = false
+	end
+end
+
+function HUDController.RequestLevelTransition()
+	HUDController.HideLevelUnlock()
+	if elements.LevelUnlockButton then
+		elements.LevelUnlockButton.Text = "ENTERING..."
+		elements.LevelUnlockButton.Active = false
+	end
+
+	local requestEvent = ReplicatedStorage:FindFirstChild("RequestLevelTransition")
+	if requestEvent then
+		requestEvent:FireServer()
+	end
+end
+
 function HUDController.ShowShopButton(visible)
 	if elements.ShopButton then
 		elements.ShopButton.Visible = visible
+	end
+end
+
+function HUDController.HideHUD()
+	if elements.HUDPanel then
+		elements.HUDPanel.Visible = false
+	end
+end
+
+function HUDController.ShowHUD()
+	if elements.HUDPanel then
+		elements.HUDPanel.Visible = true
 	end
 end
 

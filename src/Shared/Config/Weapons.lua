@@ -4,7 +4,8 @@ local Weapons = {
 		Damage = 15,
 		Range = 5,
 		AttackCooldown = 1,
-		Cost = 0, -- Starting weapon
+		Cost = 0,
+		RequiredLevel = 1,
 	},
 	["Baseball Bat"] = {
 		Name = "Baseball Bat",
@@ -12,6 +13,7 @@ local Weapons = {
 		Range = 5,
 		AttackCooldown = 1,
 		Cost = 100,
+		RequiredLevel = 1,
 	},
 	["Iron Sword"] = {
 		Name = "Iron Sword",
@@ -19,14 +21,52 @@ local Weapons = {
 		Range = 6,
 		AttackCooldown = 0.8,
 		Cost = 250,
+		RequiredLevel = 1,
 	},
 	["Assault Rifle"] = {
 		Name = "Assault Rifle",
 		Damage = 10,
 		Range = 100,
-		AttackCooldown = 0.125, -- 8 rounds per second
+		AttackCooldown = 0.125,
 		Cost = 1000,
-	}
+		RequiredLevel = 2,
+	},
+	["Tommy Gun"] = {
+		Name = "Tommy Gun",
+		Damage = 18,
+		Range = 80,
+		AttackCooldown = 0.2,
+		Cost = 750,
+		RequiredLevel = 2,
+		StarterToolName = "tommy gun",
+	},
+	["Sword of Darkness"] = {
+		Name = "Sword of Darkness",
+		Damage = 55,
+		Range = 7,
+		AttackCooldown = 0.7,
+		Cost = 500,
+		RequiredLevel = 2,
+		StarterToolName = "SwordOfDarkness",
+	},
+	["Azure Blade"] = {
+		Name = "Azure Blade",
+		Damage = 48,
+		Range = 6,
+		AttackCooldown = 0.75,
+		Cost = 450,
+		RequiredLevel = 2,
+		StarterToolName = "Azure",
+	},
+	["Water Sword"] = {
+		Name = "Water Sword",
+		Damage = 42,
+		Range = 6,
+		AttackCooldown = 0.8,
+		Cost = 400,
+		RequiredLevel = 2,
+		StarterToolName = "water sword",
+	},
 }
 
 return Weapons

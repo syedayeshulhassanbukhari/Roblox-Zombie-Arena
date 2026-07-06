@@ -18,6 +18,9 @@ local remoteNames = {
 	"CoinUpdate",     -- Server→Client: sync coin balance
 	"HUDUpdate",      -- Server→Client: update HUD data
 	"WaveBanner",     -- Server→Client: show wave/intermission text
+	"LevelUnlock",    -- Server→Client: level unlock popup
+	"BossHealthUpdate", -- Server→Client: boss health bar updates
+	"RequestLevelTransition", -- Client→Server: request move to next level
 	"PurchaseRequest", -- Client→Server: buy upgrade/weapon
 	"PurchaseResult",  -- Server→Client: purchase outcome
 	"ShopToggle",     -- Server→Client: open/close shop
@@ -52,12 +55,38 @@ local AnimationManager = require(GameManager.AnimationManager)
 
 -- Initialize managers with dependencies
 RewardManager.Init(CoinManager)
-ShopManager.Init(CoinManager)
+WaveManager.Init(RewardManager, CoinManager)
+ShopManager.Init(CoinManager, WaveManager)
 DataManager.Init(CoinManager)
 WeaponManager.Init(CoinManager, RewardManager, ShopManager)
-WaveManager.Init(RewardManager, CoinManager)
 AnimationManager.Init()
 DataManager.SetupAutoSave()
+
+local gameStarted = false
+local unlockedLevels = {
+	[1] = true,
+	[2] = false,
+	[3] = false,
+	[4] = false,
+}
+
+local function startGame()
+	if gameStarted then
+		return
+	end
+	gameStarted = true
+	WaveManager.CurrentLevel = 1
+	WaveManager.CurrentWave = 0
+	WaveManager.IsIntermission = false
+	WaveManager.Level2Unlocked = unlockedLevels[2]
+	print("[GameLoop] Game started at Level 1")
+	WaveManager.StartIntermission()
+end
+
+WaveManager.OnLevelUnlocked = function(level)
+	print("[GameLoop] Level unlocked: " .. tostring(level))
+	unlockedLevels[level] = true
+end
 
 print("[GameLoop] All managers initialized.")
 
@@ -74,7 +103,7 @@ end
 local requestShopData = ReplicatedStorage:FindFirstChild("RequestShopData")
 if requestShopData then
 	requestShopData.OnServerEvent:Connect(function(player)
-		local data = CoinManager.GetAllData(player)
+		local data = ShopManager.GetShopData(player)
 		local resultEvent = ReplicatedStorage:FindFirstChild("PurchaseResult")
 		if resultEvent then
 			resultEvent:FireClient(player, "ShopData", data)
@@ -82,10 +111,17 @@ if requestShopData then
 	end)
 end
 
+local requestLevelTransition = ReplicatedStorage:FindFirstChild("RequestLevelTransition")
+if requestLevelTransition then
+	requestLevelTransition.OnServerEvent:Connect(function(player)
+		print("[GameLoop] Level transition requested by " .. player.Name)
+		WaveManager.EnterLevel2()
+	end)
+end
+
 -- ═══════════════════════════════════════════════
 -- 5. HANDLE PLAYER JOIN / SPAWN / DEATH
 -- ═══════════════════════════════════════════════
-local gameStarted = false
 
 Players.PlayerAdded:Connect(function(player)
 	-- Initialize coin data
@@ -93,6 +129,8 @@ Players.PlayerAdded:Connect(function(player)
 
 	-- Load saved data from DataStore
 	DataManager.LoadPlayerData(player)
+
+	startGame()
 
 	player.CharacterAdded:Connect(function(character)
 		local humanoid = character:WaitForChild("Humanoid")
@@ -115,6 +153,7 @@ Players.PlayerAdded:Connect(function(player)
 		local hudEvent = ReplicatedStorage:FindFirstChild("HUDUpdate")
 		if hudEvent then
 			hudEvent:FireClient(player, "Coins", CoinManager.GetCoins(player))
+			hudEvent:FireClient(player, "Level", WaveManager.CurrentLevel)
 			hudEvent:FireClient(player, "Wave", WaveManager.CurrentWave)
 			hudEvent:FireClient(player, "ZombiesRemaining", ZombieManager.ActiveZombies)
 		end
@@ -155,14 +194,6 @@ Players.PlayerAdded:Connect(function(player)
 			end
 		end)
 	end)
-
-	-- Start the game loop on first player join
-	if not gameStarted then
-		gameStarted = true
-		print("[GameLoop] Player " .. player.Name .. " joined! Starting game loop...")
-		task.wait(3) -- Let the player load in
-		WaveManager.StartIntermission()
-	end
 end)
 
 print("[GameLoop] Zombie Arena ready! Waiting for players...")
